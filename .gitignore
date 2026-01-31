@@ -1,0 +1,12 @@
+__pycache__/
+/build/
+/dist/
+.pytest_cache/
+/.pdm-build/
+/docs/build/
+/.env
+/.venv/
+/.idea/
+/.pdm-python
+/.python-version
+pokemon_crypto_seed/version.py
