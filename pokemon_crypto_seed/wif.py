@@ -1,6 +1,5 @@
-from typing import Optional
-
 import base58
+from typing import Optional
 
 from pokemon_crypto_seed.hash import bitcoin_checksum
 

@@ -41,7 +41,7 @@ class PokemonWalletGenerator:
         if not all([1 <= n <= 251 for n in pokemon_list]):
             raise ValueError("All items in pokemon_list must be between 1 and 251 inclusive")
         if len(pokemon_list) < 17:
-            raise ValueError("pokemon_list must have at least 33 Pokemon")
+            raise ValueError("pokemon_list must have at least 17 Pokemon")
         return hashlib.pbkdf2_hmac('sha256',
                                    bytes(pokemon_list),
                                    salt.encode('utf-8'),
@@ -56,10 +56,3 @@ class PokemonWalletGenerator:
             raise cls.InvalidPokemonError(e)
         privkey = cls.privkey_from_pokemon_number_list(salt, _number_list)
         return CryptocurrencyKey(privkey)
-
-
-
-'''
-PokemonWalletGenerator.bitcoin_keypair_from_pokemon_list(cls, salt: str, pokemon_list: list[str]) -> CryptocurrencyKey
-PokemonWalletGenerator.generate_random_pokemon_list(cls) -> list[str]:
-'''
