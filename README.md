@@ -1,10 +1,16 @@
 # Pokémon-based Cryptocurrency Wallet Generator
 
-## Build and run
+## Python version
+
+Build and run using PDM:
 
 ```
 pdm run gui
 ```
+
+## JavaScript version
+
+Open the file `js/pokemon_crypto_see.html` in a browser, or access it at https://u-238.github.io/pokemon-crypto-seed/
 
 ## Derivation Method
 

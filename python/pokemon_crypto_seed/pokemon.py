@@ -8,7 +8,7 @@ from pokemon_crypto_seed.key import CryptocurrencyKey
 
 
 class PokemonWalletGenerator:
-    class InvalidPokemonError(KeyError):
+    class InvalidPokemonError(Exception):
         pass
 
     @classmethod
@@ -36,12 +36,14 @@ class PokemonWalletGenerator:
 
     @classmethod
     def privkey_from_pokemon_number_list(cls, salt: str, pokemon_list: list[int]) -> bytes:
+        if not salt:
+            raise ValueError("A salt phrase must be provided")
         if not isinstance(pokemon_list, list) or not all([isinstance(n, int) for n in pokemon_list]):
             raise ValueError("pokemon_list must be a list of integers")
         if not all([1 <= n <= 251 for n in pokemon_list]):
             raise ValueError("All items in pokemon_list must be between 1 and 251 inclusive")
         if len(pokemon_list) < 17:
-            raise ValueError("pokemon_list must have at least 17 Pokemon")
+            raise ValueError("At least 17 Pokémon must be provided")
         return hashlib.pbkdf2_hmac('sha256',
                                    bytes(pokemon_list),
                                    salt.encode('utf-8'),
@@ -53,6 +55,6 @@ class PokemonWalletGenerator:
         try:
             _number_list = [_reverse_map[p] for p in pokemon_list]
         except KeyError as e:
-            raise cls.InvalidPokemonError(e)
+            raise cls.InvalidPokemonError(e.args[0])
         privkey = cls.privkey_from_pokemon_number_list(salt, _number_list)
         return CryptocurrencyKey(privkey)

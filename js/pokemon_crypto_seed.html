@@ -23,40 +23,36 @@
   <h1>Pokémon-based Cryptocurrency Wallet Generator</h1>
 
   <p>
-    Enter <strong>exactly 17 Pokémon names</strong> (one per line, in order) and the same salt phrase
-    that was used originally. This tool will:
+    Enter <strong>at least 17 Pokémon names</strong> (one per line, in a specific order) and a
+    <strong>case-sensitive salt phrase</strong>. This tool will:
   </p>
   <ul>
     <li>Map each Pokémon to its National Pokédex number (1–251).</li>
-    <li>Build a 17-byte array from those numbers.</li>
+    <li>Build a byte array from those numbers.</li>
     <li>Run PBKDF2-SHA256 with 10,000,000 iterations and your salt.</li>
-    <li>Use the result as a SECP256K1 private key for Bitcoin (WIF, compressed) and Ethereum (hex).</li>
+    <li>Output the result as a SECP256K1 private key for Bitcoin (WIF, compressed) and Ethereum (hex).</li>
   </ul>
 
-  <label for="pokemonList">Pokémon list (17 names, one per line, in order):</label>
+  <label for="pokemonList">Pokémon list (at least 17 names, one per line, in a specific order):</label>
   <textarea id="pokemonList" rows="10" placeholder="Example:
 Farfetch'd
 Charizard
 Mewtwo
 Espeon
 ..."></textarea>
-  <div class="note">Names are case-insensitive but must match standard English names (Gen 1–2, #1–251).</div>
 
-  <label for="salt">Salt phrase:</label>
-  <input id="salt" type="text" placeholder="Enter the exact salt phrase used originally">
+  <label for="salt">Salt phrase (case-sensitive):</label>
+  <input id="salt" type="text" placeholder="To recover an existing wallet, enter the exact salt phrase used originally">
 
-  <button id="deriveBtn">Derive Keys</button>
+  <button id="deriveBtn">Derive Wallet</button>
   <div class="note">
-    PBKDF2 with 10,000,000 iterations can take several seconds—your browser may appear busy while it runs.
+    Please note: wallet derivation may take several seconds
   </div>
 
   <div id="error" class="error"></div>
 
   <div class="output" id="output" style="display:none;">
-    <div><strong>Raw private key (hex):</strong></div>
-    <div><code id="privHex"></code></div>
-
-    <div style="margin-top:10px;"><strong>Bitcoin WIF (compressed):</strong></div>
+    <div><strong>Bitcoin WIF (compressed):</strong></div>
     <div><code id="btcWif"></code></div>
 
     <div style="margin-top:10px;"><strong>Ethereum private key (hex):</strong></div>
@@ -259,8 +255,8 @@ Espeon
     }
 
     async function derivePrivateKeyFromPokemon(pokemonNames, salt) {
-      if (pokemonNames.length !== 17) {
-        throw new Error("You must provide exactly 17 Pokémon names.");
+      if (pokemonNames.length < 17) {
+        throw new Error("You must provide at least 17 Pokémon names.");
       }
 
       const dexNumbers = pokemonNames.map((name, idx) => {
@@ -330,13 +326,11 @@ Espeon
     document.getElementById("deriveBtn").addEventListener("click", async () => {
       const errorEl = document.getElementById("error");
       const outputEl = document.getElementById("output");
-      const privHexEl = document.getElementById("privHex");
       const btcWifEl = document.getElementById("btcWif");
       const ethHexEl = document.getElementById("ethHex");
 
       errorEl.textContent = "";
       outputEl.style.display = "none";
-      privHexEl.textContent = "";
       btcWifEl.textContent = "";
       ethHexEl.textContent = "";
 
@@ -344,7 +338,7 @@ Espeon
       const salt = document.getElementById("salt").value;
 
       if (!pokemonText) {
-        errorEl.textContent = "Please enter 17 Pokémon names.";
+        errorEl.textContent = "Please enter at least 17 Pokémon names.";
         return;
       }
       if (!salt) {
@@ -356,11 +350,9 @@ Espeon
 
       try {
         const privKey = await derivePrivateKeyFromPokemon(pokemonNames, salt);
-        const privHex = toHex(privKey);
         const btcWif = await privateKeyToBitcoinWIFCompressed(privKey);
         const ethHex = privateKeyToEthereumHex(privKey);
 
-        privHexEl.textContent = privHex;
         btcWifEl.textContent = btcWif;
         ethHexEl.textContent = ethHex;
         outputEl.style.display = "block";

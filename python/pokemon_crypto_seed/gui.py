@@ -12,11 +12,11 @@ class PokemonWalletGeneratorGUI:
         root.title(f"Pokemon Wallet Generator v{version}")
 
         # --- INPUT SECTION ---
-        tk.Label(root, text="Pokemon List (one per line):").grid(row=0, column=0, sticky="w")
+        tk.Label(root, text="Pokemon List (one per line, in a specific order):").grid(row=0, column=0, sticky="w")
         self.pokemon_text = scrolledtext.ScrolledText(root, width=40, height=10)
         self.pokemon_text.grid(row=1, column=0, padx=5, pady=5)
 
-        tk.Label(root, text="Salt:").grid(row=2, column=0, sticky="w")
+        tk.Label(root, text="Salt Phrase (case-sensitive):").grid(row=2, column=0, sticky="w")
         self.salt_entry = tk.Entry(root, width=40)
         self.salt_entry.grid(row=3, column=0, padx=5, pady=5)
 
@@ -45,14 +45,14 @@ class PokemonWalletGeneratorGUI:
         button_frame.grid(row=4, column=0, pady=10)
 
         tk.Button(button_frame, text="Generate Wallet", command=self.generate_wallet).grid(row=0, column=0, padx=5)
-        tk.Button(button_frame, text="Select Random Pokemon", command=self.select_random_pokemon).grid(row=0, column=1, padx=5)
+        tk.Button(button_frame, text="Select Random Pokémon", command=self.select_random_pokemon).grid(row=0, column=1, padx=5)
 
     def generate_wallet(self):
         salt = self.salt_entry.get().strip()
         pokemon_list = [p.strip() for p in self.pokemon_text.get("1.0", tk.END).splitlines() if p.strip()]
 
         if not pokemon_list:
-            messagebox.showerror("Error", "Please enter at least one Pokémon.")
+            messagebox.showerror("Error", "At least 17 Pokémon must be provided")
             return
 
         try:
@@ -61,7 +61,10 @@ class PokemonWalletGeneratorGUI:
                 pokemon_list=pokemon_list
             )
         except PokemonWalletGenerator.InvalidPokemonError as e:
-            messagebox.showerror("Invalid Pokémon", str(e))
+            messagebox.showerror("Invalid Pokémon", f"Invalid Pokémon: {e}")
+            return
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
             return
 
         # Populate read-only fields
