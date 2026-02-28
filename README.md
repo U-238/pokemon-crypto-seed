@@ -1,4 +1,4 @@
-# Pokémon Wallet Generator
+# Pokémon-based Cryptocurrency Wallet Generator
 
 ## Build and run
 
@@ -17,7 +17,7 @@ pdm run gui
 
 3. Pass the byte array to PBKDF2 using SHA256 hashing, 10,000,000 iterations, and a salt chosen by the user.
 
-4. Use the result of step 3 as the SECP256K1 private key for your Bitcoin wallet.
+4. Use the result of step 3 as the SECP256K1 private key for your Bitcoin or Ethereum wallet.
 
 The keys derived using this method can be reproduced by anyone having knowledge of the
 17 Pokémon (in a specified order) and salt.

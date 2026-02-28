@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<!--
+  JavaScript adaptation of Pokémon-based Cryptocurrency Wallet Generator
+  Created using GPT-5.3-Codex
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Pokémon-based Cryptocurrency Wallet Generator</title>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; margin: 20px; max-width: 900px; }
+    h1 { font-size: 1.6rem; }
+    label { font-weight: 600; display: block; margin-top: 15px; }
+    textarea, input { width: 100%; box-sizing: border-box; padding: 8px; font-family: monospace; }
+    button { margin-top: 15px; padding: 10px 16px; font-size: 1rem; cursor: pointer; }
+    .output { margin-top: 20px; padding: 10px; border: 1px solid #ccc; background: #fafafa; }
+    .error { color: #b00020; margin-top: 10px; }
+    .note { font-size: 0.9rem; color: #555; margin-top: 5px; }
+    code { background: #eee; padding: 2px 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <h1>Pokémon-based Cryptocurrency Wallet Generator</h1>
+
+  <p>
+    Enter <strong>exactly 17 Pokémon names</strong> (one per line, in order) and the same salt phrase
+    that was used originally. This tool will:
+  </p>
+  <ul>
+    <li>Map each Pokémon to its National Pokédex number (1–251).</li>
+    <li>Build a 17-byte array from those numbers.</li>
+    <li>Run PBKDF2-SHA256 with 10,000,000 iterations and your salt.</li>
+    <li>Use the result as a SECP256K1 private key for Bitcoin (WIF, compressed) and Ethereum (hex).</li>
+  </ul>
+
+  <label for="pokemonList">Pokémon list (17 names, one per line, in order):</label>
+  <textarea id="pokemonList" rows="10" placeholder="Example:
+Farfetch'd
+Charizard
+Mewtwo
+Espeon
+..."></textarea>
+  <div class="note">Names are case-insensitive but must match standard English names (Gen 1–2, #1–251).</div>
+
+  <label for="salt">Salt phrase:</label>
+  <input id="salt" type="text" placeholder="Enter the exact salt phrase used originally">
+
+  <button id="deriveBtn">Derive Keys</button>
+  <div class="note">
+    PBKDF2 with 10,000,000 iterations can take several seconds—your browser may appear busy while it runs.
+  </div>
+
+  <div id="error" class="error"></div>
+
+  <div class="output" id="output" style="display:none;">
+    <div><strong>Raw private key (hex):</strong></div>
+    <div><code id="privHex"></code></div>
+
+    <div style="margin-top:10px;"><strong>Bitcoin WIF (compressed):</strong></div>
+    <div><code id="btcWif"></code></div>
+
+    <div style="margin-top:10px;"><strong>Ethereum private key (hex):</strong></div>
+    <div><code id="ethHex"></code></div>
+  </div>
+
+  <script>
+    // --- Pokémon name → National Pokédex number (1–251) ---
+    // Keys are lowercase, stripped of accents and punctuation where appropriate.
+    const pokemonToDex = {
+      "bulbasaur": 1, "ivysaur": 2, "venusaur": 3,
+      "charmander": 4, "charmeleon": 5, "charizard": 6,
+      "squirtle": 7, "wartortle": 8, "blastoise": 9,
+      "caterpie": 10, "metapod": 11, "butterfree": 12,
+      "weedle": 13, "kakuna": 14, "beedrill": 15,
+      "pidgey": 16, "pidgeotto": 17, "pidgeot": 18,
+      "rattata": 19, "raticate": 20,
+      "spearow": 21, "fearow": 22,
+      "ekans": 23, "arbok": 24,
+      "pikachu": 25, "raichu": 26,
+      "sandshrew": 27, "sandslash": 28,
+      "nidoran♀": 29, "nidoran-f": 29, "nidoran f": 29,
+      "nidorina": 30, "nidoqueen": 31,
+      "nidoran♂": 32, "nidoran-m": 32, "nidoran m": 32,
+      "nidorino": 33, "nidoking": 34,
+      "clefairy": 35, "clefable": 36,
+      "vulpix": 37, "ninetales": 38,
+      "jigglypuff": 39, "wigglytuff": 40,
+      "zubat": 41, "golbat": 42,
+      "oddish": 43, "gloom": 44, "vileplume": 45,
+      "paras": 46, "parasect": 47,
+      "venonat": 48, "venomoth": 49,
+      "diglett": 50, "dugtrio": 51,
+      "meowth": 52, "persian": 53,
+      "psyduck": 54, "golduck": 55,
+      "mankey": 56, "primeape": 57,
+      "growlithe": 58, "arcanine": 59,
+      "poliwag": 60, "poliwhirl": 61, "poliwrath": 62,
+      "abra": 63, "kadabra": 64, "alakazam": 65,
+      "machop": 66, "machoke": 67, "machamp": 68,
+      "bellsprout": 69, "weepinbell": 70, "victreebel": 71,
+      "tentacool": 72, "tentacruel": 73,
+      "geodude": 74, "graveler": 75, "golem": 76,
+      "ponyta": 77, "rapidash": 78,
+      "slowpoke": 79, "slowbro": 80,
+      "magnemite": 81, "magneton": 82,
+      "farfetch'd": 83, "farfetchd": 83,
+      "doduo": 84, "dodrio": 85,
+      "seel": 86, "dewgong": 87,
+      "grimer": 88, "muk": 89,
+      "shellder": 90, "cloyster": 91,
+      "gastly": 92, "haunter": 93, "gengar": 94,
+      "onix": 95,
+      "drowzee": 96, "hypno": 97,
+      "krabby": 98, "kingler": 99,
+      "voltorb": 100, "electrode": 101,
+      "exeggcute": 102, "exeggutor": 103,
+      "cubone": 104, "marowak": 105,
+      "hitmonlee": 106, "hitmonchan": 107,
+      "lickitung": 108,
+      "koffing": 109, "weezing": 110,
+      "rhyhorn": 111, "rhydon": 112,
+      "chansey": 113,
+      "tangela": 114,
+      "kangaskhan": 115,
+      "horsea": 116, "seadra": 117,
+      "goldeen": 118, "seaking": 119,
+      "staryu": 120, "starmie": 121,
+      "mr. mime": 122, "mr mime": 122, "mr.mime": 122,
+      "scyther": 123,
+      "jynx": 124,
+      "electabuzz": 125,
+      "magmar": 126,
+      "pinsir": 127,
+      "tauros": 128,
+      "magikarp": 129, "gyarados": 130,
+      "lapras": 131,
+      "ditto": 132,
+      "eevee": 133, "vaporeon": 134, "jolteon": 135, "flareon": 136,
+      "porygon": 137,
+      "omanyte": 138, "omastar": 139,
+      "kabuto": 140, "kabutops": 141,
+      "aerodactyl": 142,
+      "snorlax": 143,
+      "articuno": 144, "zapdos": 145, "moltres": 146,
+      "dratini": 147, "dragonair": 148, "dragonite": 149,
+      "mewtwo": 150, "mew": 151,
+
+      // Gen 2 (152–251)
+      "chikorita": 152, "bayleef": 153, "meganium": 154,
+      "cyndaquil": 155, "quilava": 156, "typhlosion": 157,
+      "totodile": 158, "croconaw": 159, "feraligatr": 160,
+      "sentret": 161, "furret": 162,
+      "hoothoot": 163, "noctowl": 164,
+      "ledyba": 165, "ledian": 166,
+      "spinarak": 167, "ariados": 168,
+      "crobat": 169,
+      "chinchou": 170, "lanturn": 171,
+      "pichu": 172, "cleffa": 173, "igglybuff": 174,
+      "togepi": 175, "togetic": 176,
+      "natu": 177, "xatu": 178,
+      "mareep": 179, "flaaffy": 180, "ampharos": 181,
+      "bellossom": 182,
+      "marill": 183, "azumarill": 184,
+      "sudowoodo": 185,
+      "politoed": 186,
+      "hoppip": 187, "skiploom": 188, "jumpluff": 189,
+      "aipom": 190,
+      "sunkern": 191, "sunflora": 192,
+      "yanma": 193,
+      "wooper": 194, "quagsire": 195,
+      "espeon": 196, "umbreon": 197,
+      "murkrow": 198,
+      "slowking": 199,
+      "misdreavus": 200,
+      "unown": 201,
+      "wobbuffet": 202,
+      "girafarig": 203,
+      "pineco": 204, "forretress": 205,
+      "dunsparce": 206,
+      "gligar": 207,
+      "steelix": 208,
+      "snubbull": 209, "granbull": 210,
+      "qwilfish": 211,
+      "scizor": 212,
+      "shuckle": 213,
+      "heracross": 214,
+      "sneasel": 215,
+      "teddiursa": 216, "ursaring": 217,
+      "slugma": 218, "magcargo": 219,
+      "swinub": 220, "piloswine": 221,
+      "corsola": 222,
+      "remoraid": 223, "octillery": 224,
+      "delibird": 225,
+      "mantine": 226,
+      "skarmory": 227,
+      "houndour": 228, "houndoom": 229,
+      "kingdra": 230,
+      "phanpy": 231, "donphan": 232,
+      "porygon2": 233,
+      "stantler": 234,
+      "smeargle": 235,
+      "tyrogue": 236, "hitmontop": 237,
+      "smoochum": 238,
+      "elekid": 239,
+      "magby": 240,
+      "miltank": 241,
+      "blissey": 242,
+      "raikou": 243, "entei": 244, "suicune": 245,
+      "larvitar": 246, "pupitar": 247, "tyranitar": 248,
+      "lugia": 249, "ho-oh": 250, "ho oh": 250,
+      "celebi": 251
+    };
+
+    const base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+    function normalizeName(name) {
+      return name.trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .replace(/’/g, "'"); // normalize apostrophes
+    }
+
+    function toHex(bytes) {
+      return Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function base58Encode(buffer) {
+      let digits = [0];
+      for (let i = 0; i < buffer.length; i++) {
+        let carry = buffer[i];
+        for (let j = 0; j < digits.length; j++) {
+          const x = (digits[j] << 8) + carry;
+          digits[j] = x % 58;
+          carry = (x / 58) | 0;
+        }
+        while (carry > 0) {
+          digits.push(carry % 58);
+          carry = (carry / 58) | 0;
+        }
+      }
+      // leading zeros
+      let zeros = 0;
+      for (let k = 0; k < buffer.length && buffer[k] === 0; k++) {
+        zeros++;
+      }
+      let result = "";
+      for (let z = 0; z < zeros; z++) {
+        result += "1";
+      }
+      for (let q = digits.length - 1; q >= 0; q--) {
+        result += base58Alphabet[digits[q]];
+      }
+      return result;
+    }
+
+    async function sha256(bytes) {
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      return new Uint8Array(hash);
+    }
+
+    async function derivePrivateKeyFromPokemon(pokemonNames, salt) {
+      if (pokemonNames.length !== 17) {
+        throw new Error("You must provide exactly 17 Pokémon names.");
+      }
+
+      const dexNumbers = pokemonNames.map((name, idx) => {
+        const key = normalizeName(name);
+        const num = pokemonToDex[key];
+        if (!num) {
+          throw new Error(`Unknown or unsupported Pokémon at position ${idx + 1}: "${name}"`);
+        }
+        if (num < 1 || num > 251) {
+          throw new Error(`Pokémon at position ${idx + 1} has invalid Pokédex number: ${num}`);
+        }
+        return num;
+      });
+
+      const bytes = new Uint8Array(dexNumbers); // one byte per number
+
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        bytes,
+        { name: "PBKDF2" },
+        false,
+        ["deriveBits"]
+      );
+
+      const derivedBits = await crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          hash: "SHA-256",
+          salt: enc.encode(salt),
+          iterations: 10_000_000
+        },
+        keyMaterial,
+        256 // 256 bits = 32 bytes
+      );
+
+      return new Uint8Array(derivedBits);
+    }
+
+    async function privateKeyToBitcoinWIFCompressed(privKeyBytes) {
+      if (privKeyBytes.length !== 32) {
+        throw new Error("Private key must be 32 bytes.");
+      }
+      const payload = new Uint8Array(1 + 32 + 1);
+      payload[0] = 0x80; // mainnet prefix
+      payload.set(privKeyBytes, 1);
+      payload[33] = 0x01; // compressed flag
+
+      const firstHash = await sha256(payload);
+      const secondHash = await sha256(firstHash);
+      const checksum = secondHash.slice(0, 4);
+
+      const full = new Uint8Array(payload.length + 4);
+      full.set(payload, 0);
+      full.set(checksum, payload.length);
+
+      return base58Encode(full);
+    }
+
+    function privateKeyToEthereumHex(privKeyBytes) {
+      if (privKeyBytes.length !== 32) {
+        throw new Error("Private key must be 32 bytes.");
+      }
+      return "0x" + toHex(privKeyBytes);
+    }
+
+    document.getElementById("deriveBtn").addEventListener("click", async () => {
+      const errorEl = document.getElementById("error");
+      const outputEl = document.getElementById("output");
+      const privHexEl = document.getElementById("privHex");
+      const btcWifEl = document.getElementById("btcWif");
+      const ethHexEl = document.getElementById("ethHex");
+
+      errorEl.textContent = "";
+      outputEl.style.display = "none";
+      privHexEl.textContent = "";
+      btcWifEl.textContent = "";
+      ethHexEl.textContent = "";
+
+      const pokemonText = document.getElementById("pokemonList").value.trim();
+      const salt = document.getElementById("salt").value;
+
+      if (!pokemonText) {
+        errorEl.textContent = "Please enter 17 Pokémon names.";
+        return;
+      }
+      if (!salt) {
+        errorEl.textContent = "Please enter the salt phrase.";
+        return;
+      }
+
+      const pokemonNames = pokemonText.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+
+      try {
+        const privKey = await derivePrivateKeyFromPokemon(pokemonNames, salt);
+        const privHex = toHex(privKey);
+        const btcWif = await privateKeyToBitcoinWIFCompressed(privKey);
+        const ethHex = privateKeyToEthereumHex(privKey);
+
+        privHexEl.textContent = privHex;
+        btcWifEl.textContent = btcWif;
+        ethHexEl.textContent = ethHex;
+        outputEl.style.display = "block";
+      } catch (e) {
+        console.error(e);
+        errorEl.textContent = e.message || String(e);
+      }
+    });
+  </script>
+</body>
+</html>
